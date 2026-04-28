@@ -324,17 +324,63 @@ class Tile(CustomWindow):
 
     '''-----------------------------------重写父类方法-----------------------------------------------'''
 
-    def _on_release(self, event, *kw):
-        if self.tile_theme_name == "Acrylic":
-            self.window_effect.setAcrylicEffect(self.hwnd, self.tile_transparent)
-            self.set_background(bg=self.bg)
-        super()._on_release(event, mysetting_dict=self.mysetting_dict)
+    def set_auto_margin(self, flag):
+        """Tile 类使用 canvas 的事件绑定，不使用 root 的事件绑定"""
+        self._auto_margin = flag
+        self.root_x, self.root_y, self.abs_x, self.abs_y = 0, 0, 0, 0
 
     def _on_tap(self, event):
         if self.tile_theme_name == "Acrylic":
             self.set_background(bg="grey")
             self.window_effect.removeBackgroundEffect(self.hwnd)
-        super()._on_tap(event)
+        self.root_x, self.root_y = event.x_root, event.y_root
+        self.abs_x, self.abs_y = self.root.winfo_x(), self.root.winfo_y()
+        self.width = self.root.winfo_width()
+        self.height = self.root.winfo_height()
+
+    def _on_move(self, event):
+        offset_x = event.x_root - self.root_x
+        offset_y = event.y_root - self.root_y
+        x_adjust = self.abs_x + offset_x
+        y_adjust = self.abs_y + offset_y
+        geo_str = "+%d+%d" % (x_adjust, y_adjust)
+        self.root.geometry(geo_str)
+
+    def _on_release(self, event, *kw):
+        if self.tile_theme_name == "Acrylic":
+            self.window_effect.setAcrylicEffect(self.hwnd, self.tile_transparent)
+            self.set_background(bg=self.bg)
+        
+        offset_x = event.x_root - self.root_x
+        offset_y = event.y_root - self.root_y
+        current_width = self.root.winfo_width()
+        current_height = self.root.winfo_height()
+
+        if self._auto_margin:
+            if current_width + self.abs_x + offset_x > self.work_width:
+                x_adjust = self.work_width - current_width - self.offset
+            elif self.abs_x + offset_x < 0:
+                x_adjust = 0 + self.offset
+            else:
+                x_adjust = self.abs_x + offset_x
+
+            if current_height + self.abs_y + offset_y > self.work_heigh:
+                y_adjust = self.work_heigh - current_height - self.offset
+            elif self.abs_y + offset_y < 0:
+                y_adjust = 0 + self.offset
+            else:
+                y_adjust = self.abs_y + offset_y
+        else:
+            y_adjust = self.abs_y + offset_y
+            x_adjust = self.abs_x + offset_x
+
+        try:
+            self.mysetting_dict["tile_geometry"] = [(current_width, current_height, x_adjust, y_adjust)]
+        except:
+            pass
+
+        geo_str = "+%d+%d" % (x_adjust, y_adjust)
+        self.root.geometry(geo_str)
 
 
 class Tasks:
